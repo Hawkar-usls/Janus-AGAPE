@@ -1,0 +1,63 @@
+name: AGAPE Simptomat R2.0 selective mutual plasticity
+on:
+  push:
+    branches: [main]
+    paths: ['tools/agape_simptomat_r20.py','.github/workflows/agape-simptomat-r20.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  protected-adapters:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Fetch exact local files and original model sources
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import base64,hashlib,json,os,pathlib,urllib.request
+          def fetch(repo,ref,path,dest,auth=False):
+              h={"User-Agent":"JANUS-R19","Accept":"application/vnd.github+json"}
+              if auth:h["Authorization"]="Bearer "+os.environ["GH_TOKEN"]
+              j=json.load(urllib.request.urlopen(urllib.request.Request(f"https://api.github.com/repos/{repo}/contents/{path}?ref={ref}",headers=h),timeout=30));b=base64.b64decode(j["content"])
+              f=hashlib.sha256 if len(j["sha"])==64 else hashlib.sha1
+              assert f(b"blob "+str(len(b)).encode()+b"\0"+b).hexdigest()==j["sha"]
+              p=pathlib.Path(dest);p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(b)
+          for path in (".janus/AGAPE_SIMPTOMAT_WEIGHT_PAIR.json","tools/agape_simptomat_weight_cache.py","tools/agape_simptomat_r19.py","tools/agape_simptomat_r20.py"):
+              fetch(os.environ["GITHUB_REPOSITORY"],os.environ["GITHUB_SHA"],path,path,True)
+          fetch("Hawkar-usls/Janus-AGAPE","742ac4e1c415ff6c616fdba026b7e14e3c307db70fc30242c62c1d58af9ad472","agape_r1.py","native/agape_r1.py")
+          fetch("Hawkar-usls/Simptomat","5c1daed7f728d671ed2139b3448bd612ea0a4f58","tools/temporal_recurrence_r4_train.py","native/simptomat_r4.py")
+          PY
+      - uses: actions/cache/restore@v4
+        id: cache
+        with:
+          path: .tether-weight-cache
+          key: agape-simptomat-weights-v1-${{ hashFiles('.janus/AGAPE_SIMPTOMAT_WEIGHT_PAIR.json') }}
+      - name: Verify inherited weight pair
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/agape_simptomat_weight_cache.py
+      - uses: actions/cache/save@v4
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: .tether-weight-cache
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      - name: Receive previous local and remote trained adapters
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 48409073459 --repo Hawkar-usls/Janus-AGAPE --name tether-r19-evidence --dir own
+          gh run download 48409095233 --repo Hawkar-usls/Simptomat --name tether-r19-evidence --dir peer
+      - name: Train selective reciprocal adapter and compare equal-budget controls
+        run: python3 tools/agape_simptomat_r20.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tether-r20-evidence
+          path: |
+            r20-evidence/
+            weight-pair-evidence/
+          retention-days: 14
+          if-no-files-found: error
