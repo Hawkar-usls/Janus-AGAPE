@@ -1,0 +1,32 @@
+name: AGAPE Simptomat R2.5A historical neural route forecast
+on:
+  push:
+    branches: ['research/agape-simptomat-r25a']
+    paths: ['tools/agape_simptomat_r25a.py','.github/workflows/agape-simptomat-r25a.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  historical-neural-shadow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout exact candidate and historical evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p tools
+          gh api "repos/${GITHUB_REPOSITORY}/contents/tools/agape_simptomat_r25a.py?ref=${GITHUB_SHA}" --jq .content | base64 --decode > tools/agape_simptomat_r25a.py
+          git init beetle-history
+          git -C beetle-history remote add origin https://github.com/Hawkar-usls/Janus-Demiurge.git
+          git -C beetle-history fetch --depth=1 origin c9acbd2dc4d5cdf6e576fe05a968cfa64b6db78f
+          git -C beetle-history checkout --detach FETCH_HEAD
+      - name: Train isolated neural candidate on real BEETLE sequence
+        run: python3 tools/agape_simptomat_r25a.py --source beetle-history
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r25a-beetle-neural-evidence
+          path: r25a-evidence/
+          if-no-files-found: warn
+          retention-days: 14
