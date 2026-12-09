@@ -1,0 +1,71 @@
+name: AGAPE specialized Conductor and DemiHead contract
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths: ['agape/**', '.github/workflows/agape-conductor.yml']
+  push:
+    branches: [main]
+    paths: ['agape/**', '.github/workflows/agape-conductor.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: agape-conductor
+  cancel-in-progress: false
+jobs:
+  exam:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - name: Fetch exact source blobs without SHA-1-only checkout
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          python3 - <<'PY'
+          import os,re,hashlib,base64,json,subprocess
+          from pathlib import Path
+          def fetch(repo,ref,path,dest):
+              assert re.fullmatch(r'(?:[0-9a-f]{40}|[0-9a-f]{64})',ref)
+              item=json.loads(subprocess.check_output(['gh','api','--method','GET',
+                  f'repos/{repo}/contents/{path}?ref={ref}'],timeout=40))
+              assert item['type']=='file' and item['encoding']=='base64'
+              raw=base64.b64decode(''.join(item['content'].split()),validate=True)
+              assert len(raw)==item['size'] and len(raw)<1000000
+              blob=f'blob {len(raw)}'.encode()+b'\x00'+raw
+              algorithm=hashlib.sha256 if len(item['sha'])==64 else hashlib.sha1
+              assert algorithm(blob).hexdigest()==item['sha']
+              p=Path(dest);p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(raw)
+              print('SOURCE_BLOB_VERIFIED',repo,ref,path,item['sha'])
+          for path in ('agape/conductor.py','agape/value_learning.py','agape/protected_plasticity.py'):
+              fetch(os.environ['GITHUB_REPOSITORY'],os.environ['SOURCE_SHA'],path,path)
+          fetch('Hawkar-usls/Demi_Head','1b7a04e5c5010fc4250d5cea8b2e8b5a6a629696',
+                'tools/nexus_guardian_ingress.py','_demihead/tools/nexus_guardian_ingress.py')
+          PY
+      - name: Verify specialized conductor and actual Guardian ingress
+        run: |
+          python3 -m py_compile agape/conductor.py agape/value_learning.py agape/protected_plasticity.py
+          python3 agape/conductor.py --demihead _demihead --output runtime/AGAPE_CONDUCTOR_RECEIPT.json
+      - name: Inherit exact G1 artifact and acquire protected candidate weights
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/agape-venv"
+          "$RUNNER_TEMP/agape-venv/bin/pip" install --disable-pip-version-check numpy==2.2.6
+          curl --fail --location --retry 1 --max-time 120 --max-filesize 100000000 'https://people.eecs.berkeley.edu/~hendrycks/ethics.tar' -o "$RUNNER_TEMP/ethics.tar"
+          gh run download 48396692409 --repo Hawkar-usls/Janus-AGAPE --name agape-conductor-48396692409-1 --dir "$RUNNER_TEMP/agape-parent"
+          test "$(sha256sum "$RUNNER_TEMP/agape-parent/AGAPE_MLP_CANDIDATE.npz" | cut -d' ' -f1)" = f19ad0c8d4cac708e8b8454a78e8262bec5589803ed223ee8c9c8640cc8bde42
+          "$RUNNER_TEMP/agape-venv/bin/python" agape/protected_plasticity.py "$RUNNER_TEMP/ethics.tar" "$RUNNER_TEMP/agape-parent/AGAPE_MLP_CANDIDATE.npz" runtime --demihead _demihead
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: agape-conductor-${{ github.run_id }}-${{ github.run_attempt }}
+          path: runtime/
+          retention-days: 14
+          if-no-files-found: error

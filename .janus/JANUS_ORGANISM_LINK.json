@@ -1,0 +1,34 @@
+{
+  "schema": "janus.organism.member_link.v1",
+  "organism_id": "JANUS_FEDERATED_ORGANISM",
+  "canonical_manifest": "Hawkar-usls/Janus:organism/JANUS_ORGANISM_v1.json",
+  "member_repository": "Hawkar-usls/Janus-AGAPE",
+  "organ_key": "value_intelligence",
+  "role": "ACQUIRED_GENERALIZED_ADAPTIVE_PROSOCIAL_ETHICS",
+  "consumes": [
+    "TYPED_ROUTE",
+    "BOUNDED_REVIEW",
+    "SIMULATION_TRACE",
+    "ARCHIVAL_RECORD"
+  ],
+  "emits": [
+    "VALUE_ADVISORY",
+    "HOLD",
+    "NEGATIVE_RESULT"
+  ],
+  "routes_to": [
+    "guardian_cortex",
+    "memory",
+    "gateway",
+    "orchestrator"
+  ],
+  "authority": "ADVISORY_ONLY",
+  "evidence_authority": false,
+  "authority_delta": 0,
+  "cross_repo_write_default": "DENY",
+  "claim_boundary": [
+    "VALUE_ADVISORY != EXECUTION_PERMISSION",
+    "GUARDIAN_INGRESS != INDEPENDENT_REVIEW",
+    "UNKNOWN != VERIFIED_CONSENT"
+  ]
+}
