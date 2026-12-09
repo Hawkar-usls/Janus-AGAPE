@@ -1,0 +1,27 @@
+{
+  "schema": "janus.agape.simptomat.weight_pair.v1",
+  "members": [
+    "Hawkar-usls/Janus-AGAPE",
+    "Hawkar-usls/Simptomat"
+  ],
+  "payloads": [
+    {
+      "repo": "Hawkar-usls/Janus-AGAPE",
+      "run": 48404400395,
+      "artifact": "tether-r16-evidence",
+      "file": "restored_weights.json",
+      "dest": "agape_weights.json",
+      "sha256": "b6b7200e43fddf1da589d9ede584d055bde64493d7bbe0f8e0501f09c1d4e6b6"
+    },
+    {
+      "repo": "Hawkar-usls/Simptomat",
+      "run": 48408004125,
+      "artifact": "agape-simptomat-r18-evidence",
+      "file": "simptomat_weights_receipt.json",
+      "dest": "simptomat_weights_receipt.json",
+      "sha256": "b64fc4d4b13d6be23179711e5c177973e9381eda97f962127865b71607bbe84b"
+    }
+  ],
+  "max_bytes": 16777216,
+  "authority": "RESEARCH_ONLY_NO_MODEL_PROMOTION_NO_PATIENT_DATA"
+}

@@ -1,0 +1,53 @@
+name: AGAPE Simptomat shared research weights
+on:
+  push:
+    branches: [main]
+    paths: ['.janus/AGAPE_SIMPTOMAT_WEIGHT_PAIR.json','tools/agape_simptomat_weight_cache.py','.github/workflows/agape-simptomat-weight-cache.yml']
+  schedule:
+    - cron: '37 */6 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: agape-simptomat-weight-cache
+  cancel-in-progress: false
+jobs:
+  pair:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Fetch exact local contract and verifier
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import base64,hashlib,json,os,pathlib,urllib.request
+          for path in (".janus/AGAPE_SIMPTOMAT_WEIGHT_PAIR.json","tools/agape_simptomat_weight_cache.py"):
+              req=urllib.request.Request("https://api.github.com/repos/"+os.environ["GITHUB_REPOSITORY"]+"/contents/"+path+"?ref="+os.environ["GITHUB_SHA"],headers={"Authorization":"Bearer "+os.environ["GH_TOKEN"],"Accept":"application/vnd.github+json"})
+              j=json.load(urllib.request.urlopen(req,timeout=30));raw=base64.b64decode(j["content"])
+              h=hashlib.sha256 if len(j["sha"])==64 else hashlib.sha1
+              assert h(b"blob "+str(len(raw)).encode()+b"\0"+raw).hexdigest()==j["sha"]
+              p=pathlib.Path(path);p.parent.mkdir(exist_ok=True);p.write_bytes(raw)
+          PY
+      - uses: actions/cache/restore@v4
+        id: cache
+        with:
+          path: .tether-weight-cache
+          key: agape-simptomat-weights-v1-${{ hashFiles('.janus/AGAPE_SIMPTOMAT_WEIGHT_PAIR.json') }}
+      - name: Verify reciprocal research weights
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/agape_simptomat_weight_cache.py
+      - uses: actions/cache/save@v4
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: .tether-weight-cache
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tether-weight-pair-receipt
+          path: weight-pair-evidence/
+          retention-days: 14
+          if-no-files-found: error
