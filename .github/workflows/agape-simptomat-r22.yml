@@ -1,0 +1,41 @@
+name: AGAPE Simptomat R2.2 addressed knowledge receipt
+on:
+  push:
+    branches: [main]
+    paths: ['tools/agape_simptomat_r22_receiver.py','.github/workflows/agape-simptomat-r22.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  receive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Fetch exact receiver source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import base64,hashlib,json,os,pathlib,urllib.request
+          path="tools/agape_simptomat_r22_receiver.py"
+          url=f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/contents/{path}?ref={os.environ['GITHUB_SHA']}"
+          req=urllib.request.Request(url,headers={"Authorization":"Bearer "+os.environ["GH_TOKEN"],"Accept":"application/vnd.github+json"})
+          j=json.load(urllib.request.urlopen(req,timeout=30));b=base64.b64decode(j["content"])
+          h=hashlib.sha256 if len(j["sha"])==64 else hashlib.sha1
+          assert h(b"blob "+str(len(b)).encode()+b"\0"+b).hexdigest()==j["sha"]
+          p=pathlib.Path(path);p.parent.mkdir(exist_ok=True);p.write_bytes(b)
+          PY
+      - name: Receive addressed original BEETLE artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 48417080828 --repo Hawkar-usls/janus-lapis --name r22-foraging-evidence --dir incoming
+      - name: Verify delivery and source identities
+        run: python3 tools/agape_simptomat_r22_receiver.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r22-receiver-evidence
+          path: r22-receiver-evidence/
+          retention-days: 14
+          if-no-files-found: error
