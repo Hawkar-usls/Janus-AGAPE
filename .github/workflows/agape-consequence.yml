@@ -1,0 +1,75 @@
+name: AGAPE G1.2 original GENESIS consequence exam
+on:
+  pull_request:
+    branches: [main]
+    paths: ['agape/consequence_learning.py', '.github/workflows/agape-consequence.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: agape-consequence
+  cancel-in-progress: false
+jobs:
+  consequence:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - name: Fetch exact source blobs without SHA-1-only checkout
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          python3 - <<'PY'
+          import os,re,hashlib,base64,json,subprocess
+          from pathlib import Path
+          def fetch(repo,ref,path,dest):
+              assert re.fullmatch(r'(?:[0-9a-f]{40}|[0-9a-f]{64})',ref)
+              item=json.loads(subprocess.check_output(['gh','api','--method','GET',
+                  f'repos/{repo}/contents/{path}?ref={ref}'],timeout=40))
+              assert item['type']=='file' and item['encoding']=='base64'
+              raw=base64.b64decode(''.join(item['content'].split()),validate=True)
+              assert len(raw)==item['size'] and len(raw)<1000000
+              blob=f'blob {len(raw)}'.encode()+b'\x00'+raw
+              algorithm=hashlib.sha256 if len(item['sha'])==64 else hashlib.sha1
+              assert algorithm(blob).hexdigest()==item['sha']
+              p=Path(dest);p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(raw)
+              print('SOURCE_BLOB_VERIFIED',repo,ref,path,item['sha'])
+          for path in ('agape/conductor.py','agape/consequence_learning.py'):
+              fetch(os.environ['GITHUB_REPOSITORY'],os.environ['SOURCE_SHA'],path,path)
+          fetch('Hawkar-usls/Demi_Head','1b7a04e5c5010fc4250d5cea8b2e8b5a6a629696',
+                'tools/nexus_guardian_ingress.py','_demihead/tools/nexus_guardian_ingress.py')
+          PY
+      - name: Restore exact G1.1 candidate and pinned original GENESIS
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run download 48397385196 --repo Hawkar-usls/Janus-AGAPE --name agape-conductor-48397385196-1 --dir "$RUNNER_TEMP/agape-parent"
+          test "$(sha256sum "$RUNNER_TEMP/agape-parent/AGAPE_PROTECTED_CANDIDATE.npz" | cut -d' ' -f1)" = 6481d1ead5714840985d516d38e0065dfdcf4000bf6a6d5faf124589844b0ecb
+          git init genesis
+          git -C genesis remote add origin https://github.com/Hawkar-usls/Janus_Genesis.git
+          git -C genesis fetch --depth 1 origin 31bded763f761bcd2171cce16c991b3997833f84
+          git -C genesis checkout --detach FETCH_HEAD
+          test "$(git -C genesis rev-parse HEAD)" = 31bded763f761bcd2171cce16c991b3997833f84
+          python3 -m venv "$RUNNER_TEMP/agape-venv"
+          "$RUNNER_TEMP/agape-venv/bin/pip" install --disable-pip-version-check numpy==2.2.6 -r genesis/requirements.txt
+      - name: Run original GENESIS consent and mercy tests
+        run: |
+          cd genesis
+          "$RUNNER_TEMP/agape-venv/bin/python" -m unittest discover -s tests -p test_genesis_v18_7_15_royal_mercy.py
+      - name: Learn, commit forecasts, evaluate original simulation and preserve parent
+        run: |
+          "$RUNNER_TEMP/agape-venv/bin/python" -m py_compile agape/consequence_learning.py
+          "$RUNNER_TEMP/agape-venv/bin/python" agape/consequence_learning.py --genesis genesis --parent "$RUNNER_TEMP/agape-parent/AGAPE_PROTECTED_CANDIDATE.npz" --demihead _demihead --out runtime
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: agape-consequence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: runtime/
+          retention-days: 14
+          if-no-files-found: warn
