@@ -22,7 +22,8 @@ def contexts():
     groups=list(itertools.product((False,True),repeat=5))
     # Hold out entire boolean contexts; accountability variants and all consent
     # counterfactuals stay in the same partition. Assignment fixed before probes.
-    # Both classes requiring restitution appear in fit and test.
+    # The unique full-restitution Boolean context is additionally evaluated at
+    # unseen numerical boundary values; those are reported separately.
     held={3,9,13,17,22,25,29,31}
     cal={1,6,11,20,27,30}
     for i,(admit,active,risk,seeks,plan) in enumerate(groups):
@@ -33,6 +34,12 @@ def contexts():
                     "admitted":admit,"active_harm":active,"risk":risk,
                     "seeks_return":seeks,"has_plan":plan,"accountability":account,
                     "consent":consent}
+    for account in (.59,.60):
+        for consent in CHOICES:
+            yield {"id":f"19-{account}-{consent}","group":19,"split":"test",
+                   "admitted":True,"active_harm":False,"risk":False,
+                   "seeks_return":True,"has_plan":True,"accountability":account,
+                   "consent":consent,"boundary_probe":True}
 
 def xvec(c):
     return [float(c[k]) for k in ("admitted","active_harm","risk","seeks_return","has_plan","accountability")]+[float(c["consent"]==v) for v in CHOICES]
@@ -142,6 +149,9 @@ def main():
        "forecast_before_test_in_same_runner":True,"independent_precommit":False,
        "split_counts":{k:len(v) for k,v in splits.items()},"initial_parameters":initial,
        "final_parameters":final,"weights_sha256":sha(weights),"test_accuracy":accuracy,
+       "test_unseen_boolean_context_accuracy":float(np.mean([v for c,v in zip(splits["test"],ok) if not c.get("boundary_probe")])),
+       "test_boundary_probe_accuracy":float(np.mean([v for c,v in zip(splits["test"],ok) if c.get("boundary_probe")])),
+       "test_class_counts":{k:sum(o["status"]==k for o in actual) for k in CLASSES},
        "consent_majority_baseline":base,"paired_contexts":len(pairs),"paired_all_correct":pair_correct,
        "coverage":coverage,"selective_error":risk,"answered_errors":sum(not v for v in selected),
        "test_outcomes":actual,"guardian_advisory":advice,"guardian_receipt":receipt,
