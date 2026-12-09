@@ -1,0 +1,47 @@
+{
+  "schema": "janus.tether.direct.shared_cache.v1",
+  "pair_id": "AGAPE_SIMPTOMAT_R1",
+  "members": [
+    "Hawkar-usls/Janus-AGAPE",
+    "Hawkar-usls/Simptomat"
+  ],
+  "cadence_hours": 6,
+  "cache": {
+    "scope": "logical shared immutable source bundle, physically separate repository caches",
+    "max_bytes": 16777216,
+    "entries": [
+      {
+        "repo": "Janus-AGAPE",
+        "ref": "4457f1110d8d638ed54c5daf3ee72b0eba0be04b49f570b2bd58b5f580b05623",
+        "path": "agape/value_learning.py",
+        "blob": "f5738372877fcc60cfe5b8e66deab68af60cbb7e1c057ae4e57e5c35676c7e80",
+        "name": "agape-value.py"
+      },
+      {
+        "repo": "Janus-AGAPE",
+        "ref": "4457f1110d8d638ed54c5daf3ee72b0eba0be04b49f570b2bd58b5f580b05623",
+        "path": "agape/consequence_learning.py",
+        "blob": "f289e96e5fd60e579fa1511e8e6ea8c2adf2925a2dbb6cc5483d4e2bf11d57f8",
+        "name": "agape-consequence.py"
+      },
+      {
+        "repo": "Simptomat",
+        "ref": "5c1daed7f728d671ed2139b3448bd612ea0a4f58",
+        "path": "tools/temporal_recurrence_r4_train.py",
+        "blob": "13464c86893f8569b20dd83b0ce5216aa3ebc6ba",
+        "name": "simptomat-temporal-r4.py"
+      }
+    ]
+  },
+  "authority": {
+    "external_execution": false,
+    "automatic_weight_promotion": false,
+    "cross_repo_write": false,
+    "paid_resources": false
+  },
+  "limitations": [
+    "Only public source-code bundle; no patient data or secrets, no shared model weights yet",
+    "Both peer link declarations must match byte for byte",
+    "No clinical diagnostic authority"
+  ]
+}
