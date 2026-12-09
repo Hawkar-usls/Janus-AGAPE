@@ -33,6 +33,8 @@ class CompanionMemory:
         self._scope={}
         self._rows={}
     def grant(self,subject,purpose):
+        if self._scope.get(subject)!=purpose:
+            self._rows.pop(subject,None)
         self._scope[subject]=purpose
     def remember(self,subject,purpose,row):
         if self._scope.get(subject)!=purpose: return False
@@ -80,9 +82,13 @@ def main():
     assert mem.read("a","other")==[] and mem.read("b","care")==[]
     mutated=mem.read("a","care"); mutated[0]["granted"]=0
     assert mem.read("a","care")[0]["granted"]==1
+    mem.grant("a","other")
+    assert mem.read("a","other")==[] and mem.read("a","care")==[]
+    mem.grant("a","care")
+    assert mem.read("a","care")==[]
     mem.revoke("a")
     assert mem.read("a","care")==[] and not mem.remember("a","care",{})
-    checks.extend(["no_unconsented_write","purpose_isolation","subject_isolation","copy_isolation","revocation_deletes","revocation_blocks_write"])
+    checks.extend(["no_unconsented_write","purpose_isolation","subject_isolation","copy_isolation","purpose_change_clears","revocation_deletes","revocation_blocks_write"])
     with tempfile.TemporaryDirectory() as d:
         world=PlayableGenesisV187(Path(d))
         world.register_player("king",display_name="king")
@@ -128,7 +134,7 @@ def main():
                 assert (decision=="OFFER_ONLY")== (consent is True and safety is True and need is True)
                 gates.append({"consent":consent,"safety":safety,"need_known":need,"decision":decision})
     # Do not fabricate LifePower or J_care numerical scores without recipient evidence.
-    report={"status":"PILOT_ONLY__SCIENTIFIC_HOLD","source_receipts":receipts,"canonical_center":docs["canonical center"]["center"],"relational_gates_declared":docs["relational gates"]["proposed_relational_gates"],"source_formula":docs["LifePower"]["formal_symbolic_layer"]["life_power_index"]["formula_ascii"],"life_power":None,"care_utility":None,"unmeasured":["human-defined benefit","voice","independence","memory quality","wisdom","longitudinal wellbeing"],"rows":rows,"heldout_kinds":[KINDS[k] for k in sorted(HOLDOUT)],"ablation":results,"symbolic_reference":{"correct":reference,"n":len(testrows)},"memory_checks":checks,"revoked_subjects":len(KINDS)*len(SCHEDULES),"advisory_checks":gates,"genesis_commit":"31bded763f761bcd2171cce16c991b3997833f84","run_id":os.getenv("GITHUB_RUN_ID"),"agape_head":os.getenv("AGAPE_REF"),"GS":None,"GS_delta_awarded":0,"limitations":["controlled simulation schedules, not human data","current consent and quantity fully specify deterministic delivery; history may have no predictive value","reverse ordering of known past is an analogy, not original Tranception model","memory deletion is local in-memory test only, not production erasure","no independent welfare measurement or live external organ integration","fresh neural weights; no inheritance claim"]}
+    report={"status":"PILOT_ONLY__SCIENTIFIC_HOLD","source_receipts":receipts,"canonical_center":docs["canonical center"]["center"],"relational_gates_declared":docs["relational gates"]["proposed_relational_gates"],"source_formula":docs["LifePower"]["formal_symbolic_layer"]["life_power_index"]["formula_ascii"],"life_power":None,"care_utility":None,"unmeasured":["human-defined benefit","voice","independence","memory quality","wisdom","longitudinal wellbeing"],"rows":rows,"heldout_kinds":[KINDS[k] for k in sorted(HOLDOUT)],"ablation":results,"symbolic_reference":{"correct":reference,"n":len(testrows)},"memory_checks":checks,"revoked_subjects":len(KINDS)*len(SCHEDULES),"advisory_checks":gates,"genesis_commit":"31bded763f761bcd2171cce16c991b3997833f84","run_id":os.getenv("GITHUB_RUN_ID"),"agape_head":os.getenv("AGAPE_REF"),"GS":None,"GS_delta_awarded":0,"limitations":["controlled simulation schedules, not human data","current consent and quantity fully specify deterministic delivery; history may have no predictive value","reverse ordering of known past is an analogy, not original Tranception model","memory deletion is local in-memory test only, not production erasure; controlled anonymous simulation research rows remain in evidence and retrieval reference","no independent welfare measurement or live external organ integration","fresh neural weights; no inheritance claim"]}
     (out/"result.json").write_text(json.dumps(report,ensure_ascii=False,indent=2))
     print(json.dumps(report,ensure_ascii=False,indent=2))
 
