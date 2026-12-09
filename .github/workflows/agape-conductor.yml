@@ -1,0 +1,43 @@
+name: AGAPE specialized Conductor and DemiHead contract
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths: ['agape/**', '.github/workflows/agape-conductor.yml']
+  push:
+    branches: [main]
+    paths: ['agape/**', '.github/workflows/agape-conductor.yml']
+permissions:
+  contents: read
+concurrency:
+  group: agape-conductor
+  cancel-in-progress: false
+jobs:
+  exam:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Hawkar-usls/Demi_Head
+          ref: 1b7a04e5c5010fc4250d5cea8b2e8b5a6a629696
+          path: _demihead
+          persist-credentials: false
+          sparse-checkout: |
+            tools/nexus_guardian_ingress.py
+          sparse-checkout-cone-mode: false
+      - name: Verify exact Guardian source and run AGAPE specialized route
+        run: |
+          test "$(git -C _demihead rev-parse HEAD)" = 1b7a04e5c5010fc4250d5cea8b2e8b5a6a629696
+          python3 -m py_compile agape/conductor.py
+          python3 agape/conductor.py --demihead _demihead --output runtime/AGAPE_CONDUCTOR_RECEIPT.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agape-conductor-${{ github.run_id }}-${{ github.run_attempt }}
+          path: runtime/AGAPE_CONDUCTOR_RECEIPT.json
+          retention-days: 14
+          if-no-files-found: error
