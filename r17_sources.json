@@ -1,0 +1,56 @@
+[
+  {
+    "repo": "Hawkar-usls/Janus-Demiurge",
+    "ref": "e97a09e10a75333900da36ff11e7797e9bb2fb5d",
+    "path": "tools/beacon_external_receiver.py",
+    "dest": "native/beacon.py"
+  },
+  {
+    "repo": "Hawkar-usls/Janus-Demiurge",
+    "ref": "acc52e1105da5b7e70654caa21cc63f69869864e",
+    "path": "data/beacon-external-receiver/state.json",
+    "dest": "native/beacon_state.json"
+  },
+  {
+    "repo": "Hawkar-usls/Janus-Demiurge",
+    "ref": "e97a09e10a75333900da36ff11e7797e9bb2fb5d",
+    "path": "tools/conductor_organism_observation.py",
+    "dest": "native/observation.py"
+  },
+  {
+    "repo": "Hawkar-usls/Janus-Demiurge",
+    "ref": "e97a09e10a75333900da36ff11e7797e9bb2fb5d",
+    "path": "tools/key_r25_resource_memory.py",
+    "dest": "native/key.py"
+  },
+  {
+    "repo": "Hawkar-usls/Janus-Demiurge",
+    "ref": "e97a09e10a75333900da36ff11e7797e9bb2fb5d",
+    "path": "janus_model/extensions/temporal_address.py",
+    "dest": "native/temporal.py"
+  },
+  {
+    "repo": "Hawkar-usls/Janus-Demiurge",
+    "ref": "d3eaa7824c015cc82f51af07b5b39cfa328faed9",
+    "path": "research/ego/critic.py",
+    "dest": "native/ego.py"
+  },
+  {
+    "repo": "Hawkar-usls/Demi_Head",
+    "ref": "7f3fad117a3adca4bb61dbd971a151153346e850",
+    "path": "tools/tachyon_r5f_causal_memory_audit.py",
+    "dest": "native/tachyon.py"
+  },
+  {
+    "repo": "Hawkar-usls/Janus-AGAPE",
+    "ref": "4457f1110d8d638ed54c5daf3ee72b0eba0be04b49f570b2bd58b5f580b05623",
+    "path": "agape/conductor.py",
+    "dest": "native/conductor.py"
+  },
+  {
+    "repo": "Hawkar-usls/Demi_Head",
+    "ref": "1b7a04e5c5010fc4250d5cea8b2e8b5a6a629696",
+    "path": "tools/nexus_guardian_ingress.py",
+    "dest": "native/guardian/tools/nexus_guardian_ingress.py"
+  }
+]
