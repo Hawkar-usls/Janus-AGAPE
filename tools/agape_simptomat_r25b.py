@@ -55,9 +55,14 @@ def main():
     assert subprocess.check_output(["git","-C",str(root),"rev-parse","HEAD"],text=True).strip()==HISTORY
     mirror="data/beetle-state/mirrors"
     dirs=gh(f"repos/{LAPIS}/contents/{mirror}?ref={SENDER}")
-    queues={};all_ids=set();total=0;queue_rows=[]
+    queues={};all_ids=set();total=0;queue_rows=[];missing_manifests=[];mirror_count=0
     for d in sorted(dirs,key=lambda x:x["path"]):
         if d["type"]!="dir":continue
+        mirror_count+=1
+        listing=gh(f"repos/{LAPIS}/contents/{d['path']}?ref={SENDER}")
+        if not any(e["name"]=="delivery.json" and e["type"]=="file" for e in listing):
+            missing_manifests.append({"mirror":d["name"],"status":"UNKNOWN_NO_DELIVERY_MANIFEST","directory_entries":[e["name"] for e in listing]})
+            continue
         p=d["path"]+"/delivery.json"
         raw=get(LAPIS,p,SENDER);q=json.loads(raw)
         entries=q["entries"];target=q["target_repository"]
@@ -132,7 +137,7 @@ def main():
     assert ap==sp and ap["authority"]["paid_resources"] is False and ap["authority"]["automatic_weight_promotion"] is False
     report={"schema":"janus.r25b.causal_admission.v1","repo":os.getenv("GITHUB_REPOSITORY"),"run_id":os.getenv("GITHUB_RUN_ID"),
       "sender_pin":SENDER,"consumer_pin":HISTORY,"registry_pin":REGISTRY,"native_beetle_sha256":beetle_sha,"native_nimb_sha256":nimb_sha,
-      "sender_destinations":len(queues),"sender_queue_entries":total,"unique_batch_ids":len(all_ids),"queue_manifests":queues,"queue_rows_sha256":queue_hash,
+      "sender_destinations":len(queues),"sender_mirrors_observed":mirror_count,"missing_delivery_manifests":missing_manifests,"sender_queue_entries":total,"unique_batch_ids":len(all_ids),"queue_manifests":queues,"queue_rows_sha256":queue_hash,
       "demiurge_verified_triage_batches":len(triage),"triaged_items":sum(q["items"] for q in triage),"research_routes":sum(q["routes"] for q in triage),"triage_sha256":triage_hash,
       "source_identity_links":sum(c["source_identity"]=="MATCH" for c in chains),"method_adoption_links":sum(c["level"]=="METHOD_ADOPTED_NOT_CAUSAL" for c in chains),
       "chronological_adoption_links":sum(c["chronological_run_order"] is True for c in chains),"unique_adopted_source_ids":len({normalize(c["url"]) for c in chains if c["level"]=="METHOD_ADOPTED_NOT_CAUSAL"}),
