@@ -1,0 +1,56 @@
+{
+  "schema": "janus.knowledge.causal_receipt.contract.v1",
+  "revision": "R2.5B",
+  "status": "PROPOSED__NO_ADMISSION_AUTHORITY",
+  "mandatory": {
+    "identity": [
+      "task_id",
+      "task_family",
+      "source_id",
+      "source_content_sha256",
+      "task_snapshot_sha256",
+      "parent_weight_sha256"
+    ],
+    "pre_task": [
+      "forecast_commit",
+      "forecast_sha256",
+      "forecast_timestamp_utc",
+      "source_available_timestamp_utc",
+      "need_observed_timestamp_utc",
+      "predicted_utility"
+    ],
+    "experiment": [
+      "assignment_commit",
+      "same_task_and_parent",
+      "with_knowledge_run_id",
+      "without_knowledge_run_id",
+      "sham_knowledge_run_id",
+      "isolated_arms",
+      "matched_budget",
+      "measured_loss_and_cost_by_arm"
+    ],
+    "custody": [
+      "source_identity_receipt",
+      "tether_delivery_receipt",
+      "key_rowan_budget_receipt",
+      "samurai_retention_receipt",
+      "nimb_lineage_receipt",
+      "independent_ego_receipt",
+      "snap_blind_holdout_receipt"
+    ],
+    "outcome": [
+      "benefit_label",
+      "measured_lead_time",
+      "outcome_receipts",
+      "unknown_reason_if_not_resolved"
+    ]
+  },
+  "rules": [
+    "Chronology and hashes must be checked against immutable Git objects and actual Actions receipts, not self-asserted.",
+    "Separate source retrieval, verification, uptake and causal benefit.",
+    "Missing or unverifiable paired outcomes are UNKNOWN; never assign zero or negative by default.",
+    "Only fresh real task families; no R2.5A heldout reuse.",
+    "No automatic training, promotion, resource reservation, or external effects."
+  ],
+  "benefit": "loss_without - loss_with - incremental_resource_penalty; retain measured negative outcomes; compare sham arm"
+}

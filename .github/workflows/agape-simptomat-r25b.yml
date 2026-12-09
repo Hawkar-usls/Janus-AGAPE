@@ -1,0 +1,35 @@
+name: AGAPE Simptomat R2.5B causal evidence admission
+on:
+  push:
+    branches: ['research/agape-simptomat-r25b']
+    paths: ['tools/agape_simptomat_r25b.py','.github/workflows/agape-simptomat-r25b.yml','.janus/KNOWLEDGE_BENEFIT_RECEIPT_R25B.json']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  causal-evidence-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Fetch exact candidate and original historical branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p tools
+          gh api "repos/${GITHUB_REPOSITORY}/contents/tools/agape_simptomat_r25b.py?ref=${GITHUB_SHA}" --jq .content | base64 --decode > tools/agape_simptomat_r25b.py
+          git init beetle-history
+          git -C beetle-history remote add origin https://github.com/Hawkar-usls/Janus-Demiurge.git
+          git -C beetle-history fetch --depth=1 origin c9acbd2dc4d5cdf6e576fe05a968cfa64b6db78f
+          git -C beetle-history checkout --detach FETCH_HEAD
+      - name: Verify original BEETLE and NIMB, expand real evidence and gate training
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/agape_simptomat_r25b.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r25b-causal-evidence
+          path: r25b-evidence/
+          if-no-files-found: warn
+          retention-days: 14
