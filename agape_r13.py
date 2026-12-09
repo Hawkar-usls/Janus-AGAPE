@@ -24,7 +24,7 @@ def load_sources():
     assert docs["canonical center"]["center"]=="PARTICULAR_SIGNIFICANCE_WITHOUT_POSSESSION"
     assert "CURRENT_CONSENT_GATE" in docs["relational gates"]["proposed_relational_gates"]
     assert "RIGHT_TO_LEAVE_GATE" in docs["relational gates"]["proposed_relational_gates"]
-    assert "consent_is_revocable" in docs["revocable memory"]["care_time_machine_architecture"]["hard_constraints"]
+    assert "consent_is_revocable" in docs["revocable memory"]["care_time_machine_architecture"]["care_objective"]["hard_constraints"]
     return receipts,docs
 
 class CompanionMemory:
