@@ -39,6 +39,8 @@ jobs:
           path: .tether-pair-cache
           key: agape-simptomat-v1-${{ hashFiles('.janus/AGAPE_SIMPTOMAT_TETHER.json') }}
       - name: Verify peer and immutable content
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: python3 tools/agape_simptomat_tether.py
       - name: Save local verified replica
         if: steps.cache.outputs.cache-hit != 'true'

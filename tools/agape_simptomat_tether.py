@@ -11,8 +11,13 @@ def sha(b):return hashlib.sha256(b).hexdigest()
 def get(repo,path,ref):
     if repo not in PAIR or not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}|main",ref):raise ValueError("SCOPE")
     url=f"https://api.github.com/repos/{repo}/contents/{path}?ref={ref}"
-    req=urllib.request.Request(url,headers={"User-Agent":"JANUS-TETHER-pair-v1","Accept":"application/vnd.github+json"})
-    with urllib.request.urlopen(req,timeout=30) as r: raw=r.read(2000001)
+    token=os.environ.get("GH_TOKEN")
+    if not token or any(c in token for c in "\r\n"):raise ValueError("KEY_READ_CREDENTIAL_UNAVAILABLE")
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*",path) or any(part in (".","..") for part in path.split("/")):raise ValueError("PATH_SCOPE")
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self,*args,**kwargs):return None
+    req=urllib.request.Request(url,headers={"User-Agent":"JANUS-TETHER-pair-v1","Accept":"application/vnd.github+json","Authorization":"Bearer "+token})
+    with urllib.request.build_opener(NoRedirect()).open(req,timeout=30) as r: raw=r.read(2000001)
     if len(raw)>2000000:raise ValueError("API_SIZE")
     j=json.loads(raw); b=base64.b64decode(j["content"])
     verify(b,j["sha"]);return b,j["sha"]
