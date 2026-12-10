@@ -1,0 +1,71 @@
+name: AGAPE R2.9 combinatorial value intelligence
+on:
+  push:
+    branches: ['agape/r29-combinatorial-value']
+    paths: ['tools/agape_combinatorial_value_r29.py','.github/workflows/agape-combinatorial-value-r29.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  freeze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Fetch exact AGAPE and original TOPA FUNDAMENTUM graph predicates
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import base64,hashlib,json,os,pathlib,urllib.request
+          def fetch(repo,ref,path,dest,pin=None):
+              url=f"https://api.github.com/repos/{repo}/contents/{path}?ref={ref}"
+              j=json.load(urllib.request.urlopen(urllib.request.Request(url,headers={"Authorization":"Bearer "+os.environ["GH_TOKEN"],"Accept":"application/vnd.github+json"}),timeout=30))
+              b=base64.b64decode(j["content"]);h=hashlib.sha256 if len(j["sha"])==64 else hashlib.sha1
+              assert h(b"blob "+str(len(b)).encode()+b"\0"+b).hexdigest()==j["sha"]
+              if pin:assert j["sha"]==pin
+              p=pathlib.Path(dest);p.parent.mkdir(exist_ok=True);p.write_bytes(b)
+          repo=os.environ["GITHUB_REPOSITORY"]
+          fetch(repo,os.environ["GITHUB_SHA"],"tools/agape_combinatorial_value_r29.py","tools/agape_combinatorial_value_r29.py")
+          fetch(repo,"77e6484ca79ca32313a6b6b2d222490fe0e1c1fff592de3935db9b51d17fd7a5","tools/agape_rubik_value_r28.py","tools/agape_rubik_value_r28.py")
+          fetch("Hawkar-usls/Demi_Head","main","fixtures/topa_c025_c2g_disjoint_cube_charge.py","native/topa.py","be4842bd7622acbd4b2ad2bde48255b5063f774d")
+          ref="10a0597944d79d9989c55ee11b1f30d6c213149e"
+          for n in ("r5_e94_six_state_preserving_switch_cube.py","r5_e92_c4free_conditioned_u24_geometry_counterexample.py"):
+              fetch("Hawkar-usls/Janus-Fundamentum",ref,"experiments/"+n,"native/"+n)
+          fetch("Hawkar-usls/Janus-Demiurge","c0c857a6cebc5919a8a444a7806b3e69b3bfd099","restored/memory_graph_query.py","native/graph_query.py","5e4c5fe35d4c8eefa4dd16246740bb89f74e67c6")
+          PY
+      - name: Restore frozen R2.8 and measured exam
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 48536834571 --repo Hawkar-usls/Janus-AGAPE --name agape-r28-frozen --dir parent28
+          gh run download 48536834571 --repo Hawkar-usls/Janus-AGAPE --name agape-r28-exam --dir history28
+      - name: Replay parent and train matched heads on original predicate fixtures
+        run: python3 tools/agape_combinatorial_value_r29.py train
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agape-r29-frozen
+          path: |
+            r29-evidence/
+            tools/agape_combinatorial_value_r29.py
+            native/
+          retention-days: 14
+          if-no-files-found: error
+  fresh-exam:
+    needs: freeze
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: agape-r29-frozen
+          path: frozen
+      - name: Execute original predicates on fresh fixtures including held-out graph family
+        run: python3 frozen/tools/agape_combinatorial_value_r29.py test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: agape-r29-exam
+          path: r29-evidence/
+          retention-days: 14
+          if-no-files-found: warn
