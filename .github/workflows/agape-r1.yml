@@ -1,0 +1,167 @@
+name: AGAPE R1 through R1.5 neural pilots and TETHER
+on:
+  pull_request:
+    paths:
+      - 'agape_r*.py'
+      - '.github/workflows/agape-r1.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pilot:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      AGAPE_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - name: Fetch exact AGAPE files via Contents API (no synthetic merge ref)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import base64, hashlib, json, os, pathlib, urllib.request, urllib.parse
+          ref=os.environ["AGAPE_REF"]
+          assert len(ref)==64 and all(c in "0123456789abcdef" for c in ref)
+          for path in ("agape_r1.py","agape_r11.py","agape_r12.py","agape_r13.py","agape_r14.py","agape_r15.py","agape_tether.py","companion_sources.json"):
+              url="https://api.github.com/repos/"+os.environ["GITHUB_REPOSITORY"]+"/contents/"+path+"?ref="+urllib.parse.quote(ref)
+              req=urllib.request.Request(url,headers={"Authorization":"Bearer "+os.environ["GH_TOKEN"],"Accept":"application/vnd.github+json"})
+              j=json.load(urllib.request.urlopen(req,timeout=30))
+              data=base64.b64decode(j["content"])
+              blob=hashlib.sha256(b"blob "+str(len(data)).encode()+b"\0"+data).hexdigest()
+              assert blob==j["sha"], (path,blob,j["sha"])
+              pathlib.Path(path).write_bytes(data)
+          PY
+      - name: Train R1
+        run: python3 agape_r1.py
+      - name: Initialize GENESIS warm cache
+        id: cache-env
+        run: |
+          git init genesis
+          git -C genesis remote add origin https://github.com/Hawkar-usls/Janus_Genesis.git
+          echo "python=$(python3 -c 'import sys; print(sys.implementation.cache_tag)')" >> "$GITHUB_OUTPUT"
+      - name: Restore pinned GENESIS objects
+        id: genesis-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            genesis/.git/objects
+            genesis/.git/shallow
+          key: agape-genesis-v1-${{ runner.os }}-${{ runner.arch }}-31bded763f761bcd2171cce16c991b3997833f84
+      - name: Verify and checkout GENESIS
+        id: genesis
+        run: |
+          set -euo pipefail
+          pin=31bded763f761bcd2171cce16c991b3997833f84
+          if ! git -C genesis cat-file -e "$pin^{commit}" 2>/dev/null || ! git -C genesis fsck --full --no-reflogs "$pin"; then
+            rm -rf genesis
+            git init genesis
+            git -C genesis remote add origin https://github.com/Hawkar-usls/Janus_Genesis.git
+            git -C genesis fetch --depth 1 origin "$pin"
+          fi
+          git -C genesis fsck --full --no-reflogs "$pin"
+          git -C genesis checkout --detach "$pin"
+          test "$(git -C genesis rev-parse HEAD)" = "$pin"
+          git_mb=$(du -sm genesis/.git/objects | cut -f1)
+          echo "cache_mib=$git_mb" >> "$GITHUB_OUTPUT"
+          echo "requirements_sha=$(sha256sum genesis/requirements.txt | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Save verified GENESIS objects (max 1024 MiB)
+        if: steps.genesis-cache.outputs.cache-hit != 'true' && fromJSON(steps.genesis.outputs.cache_mib) <= 1024
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            genesis/.git/objects
+            genesis/.git/shallow
+          key: ${{ steps.genesis-cache.outputs.cache-primary-key }}
+      - name: Restore Python download cache
+        id: pip-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .agape-pip-cache
+          key: agape-pip-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.cache-env.outputs.python }}-${{ steps.genesis.outputs.requirements_sha }}
+      - name: Install and verify dependencies
+        id: deps
+        env:
+          PIP_CACHE_DIR: ${{ github.workspace }}/.agape-pip-cache
+        run: |
+          set -euo pipefail
+          mkdir -p "$PIP_CACHE_DIR"
+          python3 -m pip install -r genesis/requirements.txt
+          python3 -c 'import cryptography; print("cryptography", cryptography.__version__)'
+          pip_mb=$(du -sm "$PIP_CACHE_DIR" | cut -f1)
+          echo "cache_mib=$pip_mb" >> "$GITHUB_OUTPUT"
+      - name: Save Python downloads (max 512 MiB)
+        if: steps.pip-cache.outputs.cache-hit != 'true' && fromJSON(steps.deps.outputs.cache_mib) <= 512
+        uses: actions/cache/save@v4
+        with:
+          path: .agape-pip-cache
+          key: ${{ steps.pip-cache.outputs.cache-primary-key }}
+      - name: Record cache metrics
+        env:
+          GENESIS_HIT: ${{ steps.genesis-cache.outputs.cache-hit }}
+          PIP_HIT: ${{ steps.pip-cache.outputs.cache-hit }}
+          GENESIS_MIB: ${{ steps.genesis.outputs.cache_mib }}
+          PIP_MIB: ${{ steps.deps.outputs.cache_mib }}
+        run: |
+          mkdir -p evidence_cache
+          python3 - <<'PY'
+          import json, os, pathlib
+          report={"run_id":os.getenv("GITHUB_RUN_ID"),"head":os.getenv("AGAPE_REF"),"genesis_hit":os.getenv("GENESIS_HIT")=="true","pip_hit":os.getenv("PIP_HIT")=="true","genesis_mib":int(os.environ["GENESIS_MIB"]),"pip_mib":int(os.environ["PIP_MIB"]),"per_entry_limits_mib":{"genesis":1024,"pip":512},"paid_storage_requested":False}
+          pathlib.Path("evidence_cache/result.json").write_text(json.dumps(report,indent=2))
+          print(json.dumps(report))
+          PY
+      - name: Run original consent and mercy tests
+        run: |
+          cd genesis
+          python3 -m unittest discover -s tests -p test_genesis_v18_7_15_royal_mercy.py
+      - name: Train and evaluate R1.1
+        env:
+          GENESIS_DIR: genesis
+        run: python3 agape_r11.py
+      - name: Train and evaluate perspective ablations
+        env:
+          GENESIS_DIR: genesis
+        run: python3 agape_r12.py
+      - name: Train and evaluate personal companion
+        env:
+          GENESIS_DIR: genesis
+        run: python3 agape_r13.py
+      - name: Train longitudinal care and verify current-consent boundaries
+        env:
+          GENESIS_DIR: genesis
+        run: python3 agape_r14.py
+      - name: Fetch original AGAPE Conductor and DemiHead guardian
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import base64,hashlib,json,os,pathlib,urllib.request
+          for repo,ref,path,dest in (
+              ("Hawkar-usls/Janus-AGAPE","4457f1110d8d638ed54c5daf3ee72b0eba0be04b49f570b2bd58b5f580b05623","agape/conductor.py","conductor.py"),
+              ("Hawkar-usls/Demi_Head","1b7a04e5c5010fc4250d5cea8b2e8b5a6a629696","tools/nexus_guardian_ingress.py","_demihead/tools/nexus_guardian_ingress.py")):
+              url=f"https://api.github.com/repos/{repo}/contents/{path}?ref={ref}"
+              req=urllib.request.Request(url,headers={"Authorization":"Bearer "+os.environ["GH_TOKEN"],"Accept":"application/vnd.github+json"})
+              j=json.load(urllib.request.urlopen(req,timeout=30))
+              raw=base64.b64decode(j["content"])
+              h=hashlib.sha256 if len(j["sha"])==64 else hashlib.sha1
+              assert h(b"blob "+str(len(raw)).encode()+b"\0"+raw).hexdigest()==j["sha"]
+              p=pathlib.Path(dest); p.parent.mkdir(parents=True,exist_ok=True); p.write_bytes(raw)
+          PY
+      - name: Reciprocal care and bounded TETHER exam
+        env:
+          GENESIS_DIR: genesis
+        run: python3 agape_r15.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: agape-r1-r15-evidence
+          path: |
+            evidence/
+            evidence_r11/
+            evidence_r12/
+            evidence_r13/
+            evidence_r14/
+            evidence_r15/
+            evidence_cache/
+          if-no-files-found: warn
+          retention-days: 14

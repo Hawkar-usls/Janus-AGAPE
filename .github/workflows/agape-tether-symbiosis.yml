@@ -1,0 +1,76 @@
+name: AGAPE R1.6 TETHER SYMBIOSIS
+on:
+  pull_request:
+    paths: ['agape_r16.py', '.github/workflows/agape-tether-symbiosis.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+env:
+  AGAPE_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+jobs:
+  producer:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Fetch exact SHA256 source files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import base64, hashlib, json, os, pathlib, urllib.request
+          ref=os.environ["AGAPE_REF"]
+          for path in ("agape_r1.py","agape_tether.py","agape_r16.py"):
+              req=urllib.request.Request("https://api.github.com/repos/"+os.environ["GITHUB_REPOSITORY"]+"/contents/"+path+"?ref="+ref,headers={"Authorization":"Bearer "+os.environ["GH_TOKEN"],"Accept":"application/vnd.github+json"})
+              j=json.load(urllib.request.urlopen(req,timeout=30))
+              raw=base64.b64decode(j["content"])
+              assert hashlib.sha256(b"blob "+str(len(raw)).encode()+b"\0"+raw).hexdigest()==j["sha"]
+              pathlib.Path(path).write_bytes(raw)
+          PY
+      - name: Download observed R1.5 learned weights
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 48403713178 --repo Hawkar-usls/Janus-AGAPE --name agape-r1-r15-evidence --dir parent
+          test -f parent/evidence_r11/outcome_11_after.json
+      - name: Create portable checkpoint from actual learned model
+        run: python3 agape_r16.py produce parent/evidence_r11/outcome_11_after.json tether_bundle
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tether-r16-checkpoint
+          path: tether_bundle/
+          if-no-files-found: error
+          retention-days: 14
+  consumer:
+    needs: producer
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Fetch exact SHA256 source files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import base64, hashlib, json, os, pathlib, urllib.request
+          ref=os.environ["AGAPE_REF"]
+          for path in ("agape_r1.py","agape_tether.py","agape_r16.py"):
+              req=urllib.request.Request("https://api.github.com/repos/"+os.environ["GITHUB_REPOSITORY"]+"/contents/"+path+"?ref="+ref,headers={"Authorization":"Bearer "+os.environ["GH_TOKEN"],"Accept":"application/vnd.github+json"})
+              j=json.load(urllib.request.urlopen(req,timeout=30))
+              raw=base64.b64decode(j["content"])
+              assert hashlib.sha256(b"blob "+str(len(raw)).encode()+b"\0"+raw).hexdigest()==j["sha"]
+              pathlib.Path(path).write_bytes(raw)
+          PY
+      - uses: actions/download-artifact@v4
+        with:
+          name: tether-r16-checkpoint
+          path: incoming
+      - name: Verify, heal, import, resume and examine local mesh
+        run: python3 agape_r16.py consume incoming evidence_r16
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tether-r16-evidence
+          path: evidence_r16/
+          if-no-files-found: error
+          retention-days: 14

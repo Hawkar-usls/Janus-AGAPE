@@ -1,0 +1,51 @@
+{
+  "repository": "Hawkar-usls/janus-meta-registry",
+  "sources": [
+    {
+      "path": "data/JANUS-SNAP-THE-POWER-TRANCEPTOR-PERSONAL-COMPANION-714-SIGNAL-v1.0/20-semantic-analysis.json",
+      "blob": "c95c1b71ce48684c947b141bab5ff6da42fb6c6c",
+      "role": "agency"
+    },
+    {
+      "path": "data/JANUS-SNAP-THE-POWER-TRANCEPTOR-PERSONAL-COMPANION-714-SIGNAL-v1.0/50-formal-boundaries-backlog.json",
+      "blob": "71c3eb9af4dc4308a96e8d92f7b5997940003b6a",
+      "role": "LifePower"
+    },
+    {
+      "path": "data/JANUS-WHAT-IS-LOVE-CURRENT-AUTHORITY.json",
+      "blob": "5159f489da44995999368237e10226f92cfd62c4",
+      "role": "canonical center"
+    },
+    {
+      "path": "data/JANUS-LOVE-TIME-DENSITY-CARE-SYMBIOSIS-v1.0.json",
+      "blob": "79794a37d8daef2ae37dc76d66d64d747bda1ade",
+      "role": "revocable memory"
+    },
+    {
+      "path": "data/JANUS-WHAT-IS-LOVE-ARMOR-JANUS-5D-TRANCEPTION-SYNTHESIS-2026-08-23-v1.4.json",
+      "blob": "62ae31b524e196b00f4997beb98c30e09e93e74b",
+      "role": "relational gates"
+    },
+    {
+      "path": "data/JANUS-TRANCEPTION-FORWARD-REVERSE-FITNESS-LIFE-GATE-v1.0.json",
+      "blob": "e673dc62d5902a642c39167e9a17aac95b4286a9",
+      "role": "retrieval and directional scoring"
+    },
+    {
+      "path": "data/JANUS-DEEP-ANALYSIS-5D-RECURSIVE-TRANCEPTION-HRAIN-INAIHR-PROTOCOL-2026-08-21-v2.0.json",
+      "blob": "87f97a8ff52162e3d3f5645713930ab7e774f2a7",
+      "role": "provenance and alternative hypotheses"
+    },
+    {
+      "path": "data/JANUS-BEAR-CHILD-GUARDIAN-COMPANION-v1.0.json",
+      "blob": "46ee13c900d6eb909d54d8d00f4960d225b5b653",
+      "role": "non-exploitation"
+    },
+    {
+      "path": "data/JANUS-CAPSULE-COMPANION-BUZZ-SWARM-v1.0.json",
+      "blob": "b249d7cf7be4ff374a3c8b6e5e3d34960201a306",
+      "role": "advisory authority ceiling"
+    }
+  ],
+  "boundary": "Source-backed design; source formulas symbolic, not calibrated. No biological or physical claims, no private user data or production actions."
+}

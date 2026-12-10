@@ -1,0 +1,36 @@
+{
+  "organ": "AGAPE",
+  "revision": "R1",
+  "mode": "research_only",
+  "status": "SCIENTIFIC_HOLD",
+  "source": "https://github.com/Hawkar-usls/janus-meta-registry/blob/main/JANUS-AGAPE-R1-ORIGIN-AND-ACQUIRED-VALUE-INTELLIGENCE-2026-12-09-v1.0.json",
+  "interfaces": [
+    "HRAiN",
+    "iNAiHR",
+    "AKINATOR",
+    "TRIFORCE",
+    "HOLY_GRAIL",
+    "TACHYON",
+    "AUTODIDACT",
+    "NIMB",
+    "SWARM",
+    "AURA",
+    "SAMURAI",
+    "ANARCHY",
+    "EGO",
+    "SNAP!",
+    "KEY",
+    "ROWAN",
+    "CONDUCTOR",
+    "DEMIURGE"
+  ],
+  "interfaces_status": "planned_not_connected",
+  "constraints": [
+    "consent",
+    "right_to_refuse",
+    "human_oversight",
+    "no_action_authority",
+    "no_paid_services"
+  ],
+  "GS": null
+}

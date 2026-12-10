@@ -1,0 +1,49 @@
+name: AGAPE R1.7 LIVING CARE NETWORK
+on:
+  pull_request:
+    paths: ['agape_r17.py','r17_sources.json','.github/workflows/agape-living-care.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  original-interfaces:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      AGAPE_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - name: Fetch and verify pinned original source blobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import base64,hashlib,json,os,pathlib,urllib.request
+          def fetch(repo,ref,path,dest):
+              req=urllib.request.Request(f"https://api.github.com/repos/{repo}/contents/{path}?ref={ref}",headers={"Authorization":"Bearer "+os.environ["GH_TOKEN"],"Accept":"application/vnd.github+json"})
+              j=json.load(urllib.request.urlopen(req,timeout=30))
+              raw=base64.b64decode(j["content"])
+              h=hashlib.sha256 if len(j["sha"])==64 else hashlib.sha1
+              assert h(b"blob "+str(len(raw)).encode()+b"\0"+raw).hexdigest()==j["sha"]
+              p=pathlib.Path(dest);p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(raw)
+              print("SOURCE_VERIFIED",repo,ref,path,j["sha"])
+          for path in ("agape_r17.py","r17_sources.json"):
+              fetch(os.environ["GITHUB_REPOSITORY"],os.environ["AGAPE_REF"],path,path)
+          for x in json.load(open("r17_sources.json")):fetch(**x)
+          PY
+      - name: Download actual R1.6 restored checkpoint
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 48404400395 --repo Hawkar-usls/Janus-AGAPE --name tether-r16-evidence --dir parent
+      - name: Run original interface chain without dispatch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 agape_r17.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: agape-r17-evidence
+          path: evidence_r17/
+          if-no-files-found: error
+          retention-days: 14
