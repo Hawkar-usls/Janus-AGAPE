@@ -1,0 +1,99 @@
+name: AGAPE R3.3 selective predictive plasticity
+on:
+  push:
+    branches: ['agape/r33-selective-plasticity']
+    paths: ['tools/agape_selective_predictive_plasticity_r33.py','.github/workflows/agape-selective-predictive-plasticity-r33.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  freeze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Fetch exact AGAPE and original TOPA FUNDAMENTUM graph predicates
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import base64,hashlib,json,os,pathlib,urllib.request
+          def fetch(repo,ref,path,dest,pin=None):
+              url=f"https://api.github.com/repos/{repo}/contents/{path}?ref={ref}"
+              j=json.load(urllib.request.urlopen(urllib.request.Request(url,headers={"Authorization":"Bearer "+os.environ["GH_TOKEN"],"Accept":"application/vnd.github+json"}),timeout=30))
+              b=base64.b64decode(j["content"]);h=hashlib.sha256 if len(j["sha"])==64 else hashlib.sha1
+              assert h(b"blob "+str(len(b)).encode()+b"\0"+b).hexdigest()==j["sha"]
+              if pin:assert j["sha"]==pin
+              p=pathlib.Path(dest);p.parent.mkdir(exist_ok=True);p.write_bytes(b)
+          repo=os.environ["GITHUB_REPOSITORY"]
+          fetch(repo,os.environ["GITHUB_SHA"],"tools/agape_selective_predictive_plasticity_r33.py","tools/agape_selective_predictive_plasticity_r33.py")
+          fetch(repo,"5990311a1d8a370ef64e2e080a68d5b9f4f08978dbef77dddb19d5b9517f35f3","tools/agape_relational_homeostasis_r32.py","tools/agape_relational_homeostasis_r32.py")
+          fetch(repo,"1cec70cd874fa649e4abc4a450245e87d19a00b9058e721cd70c1b3843695d89","tools/agape_adaptive_relational_r31.py","tools/agape_adaptive_relational_r31.py")
+          fetch(repo,"8d0936e2ff61c3e6166d27acb450c922f5b56dbde95e69d36006763cbb33c6ef","tools/agape_emergent_knowledge_r30.py","tools/agape_emergent_knowledge_r30.py")
+          fetch("Hawkar-usls/Janus-Demiurge","c0c857a6cebc5919a8a444a7806b3e69b3bfd099","restored/metric_trend_forecaster.py","native/metric_trend_forecaster.py")
+          fetch("Hawkar-usls/Demi_Head","main","fixtures/topa_c025_c2g_disjoint_cube_charge.py","native/topa.py","be4842bd7622acbd4b2ad2bde48255b5063f774d")
+          ref="10a0597944d79d9989c55ee11b1f30d6c213149e"
+          for n in ("r5_e94_six_state_preserving_switch_cube.py","r5_e92_c4free_conditioned_u24_geometry_counterexample.py"):
+              fetch("Hawkar-usls/Janus-Fundamentum",ref,"experiments/"+n,"native/"+n)
+          fetch("Hawkar-usls/Janus-Demiurge","c0c857a6cebc5919a8a444a7806b3e69b3bfd099","restored/memory_graph_query.py","native/graph_query.py","5e4c5fe35d4c8eefa4dd16246740bb89f74e67c6")
+          PY
+      - name: Restore frozen R3.2 forecasts and measured exam
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 48550847728 --repo Hawkar-usls/Janus-AGAPE --name agape-r32-frozen --dir parent32
+          gh run download 48550847728 --repo Hawkar-usls/Janus-AGAPE --name agape-r32-exam --dir history32
+          gh run download 48550847728 --repo Hawkar-usls/Janus-AGAPE --name agape-r32-predictions --dir history32pred
+      - name: Replay R3.2 and select decision utility policy before fresh outcomes
+        run: python3 tools/agape_selective_predictive_plasticity_r33.py train
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agape-r33-frozen
+          path: |
+            r33-evidence/
+            tools/agape_selective_predictive_plasticity_r33.py
+            tools/agape_relational_homeostasis_r32.py
+            tools/agape_adaptive_relational_r31.py
+            tools/agape_emergent_knowledge_r30.py
+            native/
+          retention-days: 14
+          if-no-files-found: error
+  forecast:
+    needs: freeze
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: agape-r33-frozen
+          path: frozen
+      - name: Freeze selective policies and exhaustive finite behavior certificates before outcomes
+        run: python3 frozen/tools/agape_selective_predictive_plasticity_r33.py forecast
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agape-r33-predictions
+          path: r33-evidence/
+          retention-days: 14
+          if-no-files-found: error
+  fresh-exam:
+    needs: forecast
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: agape-r33-frozen
+          path: frozen
+      - uses: actions/download-artifact@v4
+        with:
+          name: agape-r33-predictions
+          path: predictions
+      - name: Check frozen prediction hashes before revealing query outcomes
+        run: python3 frozen/tools/agape_selective_predictive_plasticity_r33.py test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: agape-r33-exam
+          path: r33-evidence/
+          retention-days: 14
+          if-no-files-found: warn
