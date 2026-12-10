@@ -1,0 +1,71 @@
+name: AGAPE R2.6 causal value acquisition
+on:
+  push:
+    branches: ['agape/r26-causal-value']
+    paths: ['tools/agape_causal_value_r26.py','.github/workflows/agape-causal-value-r26.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  freeze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Fetch exact AGAPE candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import base64,hashlib,json,os,pathlib,urllib.request
+          p="tools/agape_causal_value_r26.py"
+          u=f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/contents/{p}?ref={os.environ['GITHUB_SHA']}"
+          d=json.load(urllib.request.urlopen(urllib.request.Request(u,headers={"Authorization":"Bearer "+os.environ["GH_TOKEN"],"Accept":"application/vnd.github+json"}),timeout=30))
+          b=base64.b64decode(d["content"])
+          h=hashlib.sha256 if len(d["sha"])==64 else hashlib.sha1
+          assert h(b"blob "+str(len(b)).encode()+b"\0"+b).hexdigest()==d["sha"]
+          pathlib.Path(p).parent.mkdir(exist_ok=True)
+          pathlib.Path(p).write_bytes(b)
+          PY
+      - name: Acquire original paired measurement receipts and R2.5 checkpoint
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 48424630536 --repo Hawkar-usls/Janus-Demiurge --name monkey-r2-reproduced-48424630536-1 --dir history
+          gh run download 48529395793 --repo Hawkar-usls/Janus-AGAPE --name agape-r25-evidence --dir parent25
+      - name: Train and freeze forecasts
+        run: python3 tools/agape_causal_value_r26.py train
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agape-r26-frozen
+          path: |
+            r26-evidence/
+            tools/agape_causal_value_r26.py
+          retention-days: 14
+          if-no-files-found: error
+  fresh-exam:
+    needs: freeze
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: agape-r26-frozen
+          path: frozen
+      - uses: actions/checkout@v4
+        with:
+          repository: Hawkar-usls/Janus-Demiurge
+          ref: c0c857a6cebc5919a8a444a7806b3e69b3bfd099
+          path: original
+          persist-credentials: false
+      - name: Run original paired exam at fresh seeds after freeze
+        run: |
+          test "$(git -C original rev-parse HEAD)" = c0c857a6cebc5919a8a444a7806b3e69b3bfd099
+          python3 frozen/tools/agape_causal_value_r26.py test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: agape-r26-exam
+          path: r26-evidence/
+          retention-days: 14
+          if-no-files-found: warn
