@@ -1,0 +1,82 @@
+name: AGAPE R2.7 autonomous value discovery
+on:
+  push:
+    branches: ['agape/r27-autonomous-value']
+    paths: ['tools/agape_autonomous_value_r27.py','.github/workflows/agape-autonomous-value-r27.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  freeze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Fetch exact AGAPE candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import base64,hashlib,json,os,pathlib,urllib.request
+          p="tools/agape_autonomous_value_r27.py"
+          u=f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/contents/{p}?ref={os.environ['GITHUB_SHA']}"
+          d=json.load(urllib.request.urlopen(urllib.request.Request(u,headers={"Authorization":"Bearer "+os.environ["GH_TOKEN"],"Accept":"application/vnd.github+json"}),timeout=30))
+          b=base64.b64decode(d["content"])
+          h=hashlib.sha256 if len(d["sha"])==64 else hashlib.sha1
+          assert h(b"blob "+str(len(b)).encode()+b"\0"+b).hexdigest()==d["sha"]
+          pathlib.Path(p).parent.mkdir(exist_ok=True)
+          pathlib.Path(p).write_bytes(b)
+          def fetch(repo,ref,path,dest):
+              url=f"https://api.github.com/repos/{repo}/contents/{path}?ref={ref}"
+              j=json.load(urllib.request.urlopen(urllib.request.Request(url,headers={"Authorization":"Bearer "+os.environ["GH_TOKEN"],"Accept":"application/vnd.github+json"}),timeout=30))
+              b=base64.b64decode(j["content"]);h=hashlib.sha256 if len(j["sha"])==64 else hashlib.sha1
+              assert h(b"blob "+str(len(b)).encode()+b"\0"+b).hexdigest()==j["sha"]
+              p=pathlib.Path(dest);p.parent.mkdir(exist_ok=True);p.write_bytes(b)
+          fetch("Hawkar-usls/Janus-Demiurge","f384fe8a3c067d2be3c73352c71e399a2629a362","tools/beetle_runtime_consumer.py","native/beetle_runtime_consumer.py")
+          fetch("Hawkar-usls/Janus-Demiurge","c9acbd2dc4d5cdf6e576fe05a968cfa64b6db78f","data/beetle-inbox/ACK.json","native/beetle_ack.json")
+          fetch("Hawkar-usls/Janus-Demiurge","c9acbd2dc4d5cdf6e576fe05a968cfa64b6db78f","data/beetle-inbox/batches/14730d6d137df7c40c5f.json","native/beetle_batch.json")
+          fetch("Hawkar-usls/Simptomat","5c1daed7f728d671ed2139b3448bd612ea0a4f58","tools/temporal_recurrence_r4_train.py","native/simptomat_r4.py")
+          fetch("Hawkar-usls/Demi_Head","7f3fad117a3adca4bb61dbd971a151153346e850","tools/tachyon_r5f_causal_memory_audit.py","native/tachyon.py")
+          PY
+      - name: Acquire R2.6 measured history and frozen checkpoint
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 48533818530 --repo Hawkar-usls/Janus-AGAPE --name agape-r26-exam --dir history
+          gh run download 48533818530 --repo Hawkar-usls/Janus-AGAPE --name agape-r26-frozen --dir parent26
+      - name: Train and freeze forecasts
+        run: python3 tools/agape_autonomous_value_r27.py train
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agape-r27-frozen
+          path: |
+            r27-evidence/
+            tools/agape_autonomous_value_r27.py
+          retention-days: 14
+          if-no-files-found: error
+  fresh-exam:
+    needs: freeze
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: agape-r27-frozen
+          path: frozen
+      - uses: actions/checkout@v4
+        with:
+          repository: Hawkar-usls/Janus-Demiurge
+          ref: c0c857a6cebc5919a8a444a7806b3e69b3bfd099
+          path: original
+          persist-credentials: false
+      - name: Run original paired exam at fresh seeds after freeze
+        run: |
+          test "$(git -C original rev-parse HEAD)" = c0c857a6cebc5919a8a444a7806b3e69b3bfd099
+          python3 frozen/tools/agape_autonomous_value_r27.py test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: agape-r27-exam
+          path: r27-evidence/
+          retention-days: 14
+          if-no-files-found: warn
