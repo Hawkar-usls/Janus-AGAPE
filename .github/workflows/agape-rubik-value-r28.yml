@@ -1,0 +1,76 @@
+name: AGAPE R2.8 RUBIK value intelligence
+on:
+  push:
+    branches: ['agape/r28-rubik-value']
+    paths: ['tools/agape_rubik_value_r28.py','.github/workflows/agape-rubik-value-r28.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  freeze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Fetch exact AGAPE candidates and original TOPA predicate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import base64,hashlib,json,os,pathlib,urllib.request
+          def fetch(repo,ref,path,dest,pin=None):
+              url=f"https://api.github.com/repos/{repo}/contents/{path}?ref={ref}"
+              j=json.load(urllib.request.urlopen(urllib.request.Request(url,headers={"Authorization":"Bearer "+os.environ["GH_TOKEN"],"Accept":"application/vnd.github+json"}),timeout=30))
+              b=base64.b64decode(j["content"]);h=hashlib.sha256 if len(j["sha"])==64 else hashlib.sha1
+              assert h(b"blob "+str(len(b)).encode()+b"\0"+b).hexdigest()==j["sha"]
+              if pin:assert j["sha"]==pin
+              p=pathlib.Path(dest);p.parent.mkdir(exist_ok=True);p.write_bytes(b)
+          repo=os.environ["GITHUB_REPOSITORY"]
+          fetch(repo,os.environ["GITHUB_SHA"],"tools/agape_rubik_value_r28.py","tools/agape_rubik_value_r28.py")
+          fetch(repo,"62a7a41c59a4ea95badaa9d985739584b8d47ed3450a4ff42b62ff0e1f2c29fc","tools/agape_autonomous_value_r27.py","tools/agape_autonomous_value_r27.py")
+          fetch("Hawkar-usls/Demi_Head","main","fixtures/topa_c025_c2g_disjoint_cube_charge.py","native/topa.py","be4842bd7622acbd4b2ad2bde48255b5063f774d")
+          PY
+      - name: Restore original measured history and immutable parent
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 48533818530 --repo Hawkar-usls/Janus-AGAPE --name agape-r26-exam --dir history26
+          gh run download 48535758089 --repo Hawkar-usls/Janus-AGAPE --name agape-r27-exam --dir history27
+          gh run download 48535758089 --repo Hawkar-usls/Janus-AGAPE --name agape-r27-frozen --dir parent27
+      - name: Train matched additive and interaction heads and freeze
+        run: python3 tools/agape_rubik_value_r28.py train
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agape-r28-frozen
+          path: |
+            r28-evidence/
+            tools/agape_rubik_value_r28.py
+            tools/agape_autonomous_value_r27.py
+          retention-days: 14
+          if-no-files-found: error
+  fresh-exam:
+    needs: freeze
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: agape-r28-frozen
+          path: frozen
+      - uses: actions/checkout@v4
+        with:
+          repository: Hawkar-usls/Janus-Demiurge
+          ref: c0c857a6cebc5919a8a444a7806b3e69b3bfd099
+          path: original
+          persist-credentials: false
+      - name: Fresh original paired exam and factorial policy comparison
+        run: |
+          test "$(git -C original rev-parse HEAD)" = c0c857a6cebc5919a8a444a7806b3e69b3bfd099
+          python3 frozen/tools/agape_rubik_value_r28.py test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: agape-r28-exam
+          path: r28-evidence/
+          retention-days: 14
+          if-no-files-found: warn
