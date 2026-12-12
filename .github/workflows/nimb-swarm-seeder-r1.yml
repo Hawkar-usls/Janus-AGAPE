@@ -15,10 +15,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 1
-          ref: main
+      - name: Checkout AGAPE main using its SHA-256 object format
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git init --object-format=sha256
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          AUTH=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$AUTH"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $AUTH" fetch --depth=1 origin refs/heads/main:refs/remotes/origin/main
+          git checkout -B main refs/remotes/origin/main
+          test "$(git rev-parse --show-object-format)" = sha256
+          git rev-parse HEAD
       - uses: actions/checkout@v4
         with:
           repository: Hawkar-usls/Janus-Demiurge
@@ -30,8 +39,16 @@ jobs:
       - name: Verify original hashes and seed assigned immutable blocks
         run: python3 swarm-source/tools/nimb_swarm_r1.py seed "$GITHUB_REPOSITORY"
       - name: Persist assigned blocks only, without cross-repo writes
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          AUTH=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$AUTH"
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $AUTH"
+          test "$(git rev-parse --show-object-format)" = sha256
           DEST=state/nimb_swarm/r1/3938ae2ae0d2869472d9df7f5e88249eaa648492d73a19d2bb7a41a03bc0f77b
           git add -f -- "$DEST"
           if ! git diff --cached --quiet; then
