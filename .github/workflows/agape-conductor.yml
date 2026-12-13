@@ -163,6 +163,9 @@ jobs:
           sparse-checkout: |
             /janus_model/*.py
             /janus_model/eval/**
+            /janus_model/keymaster/**
+            /janus_model/state/JANUS_TRUMP_FRONTIER_MEMORY.txt
+            /janus_model/state/JANUS_TRUMP_FRONTIER_MEMORY_MANIFEST.json
             /janus_model/extensions/*.py
             /janus_model/checkpoints/promoted.pt
             /janus_model/state/TEMPORAL_ALLOCATION_R32.json
@@ -195,6 +198,10 @@ jobs:
       - name: Build native corpus from pinned registry
         working-directory: native
         run: |
+          test -s janus_model/keymaster/PRIMARY_REPOSITORY_CONTRIBUTORS-v2.json
+          test -s janus_model/state/JANUS_TRUMP_FRONTIER_MEMORY.txt
+          test -s janus_model/state/JANUS_TRUMP_FRONTIER_MEMORY_MANIFEST.json
+          test -s janus_model/eval/JANUS_ANCHOR_EVAL-v1.txt
           git init runtime/meta-registry
           git -C runtime/meta-registry fetch --depth 1 https://github.com/Hawkar-usls/janus-meta-registry.git 9ca6bc46783547c2c78e2e4645a2dce5b2970ee9
           git -C runtime/meta-registry checkout --detach FETCH_HEAD
