@@ -15,7 +15,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   exam:
-    if: (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && github.event.head_commit.message != 'AUTODIDACT R2: one-shot real Qwen semantic donor qualification'
+    if: >-
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && github.event.head_commit.message != 'AUTODIDACT R2: one-shot real Qwen semantic donor qualification'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
@@ -71,7 +72,8 @@ jobs:
           if-no-files-found: error
 
   autodidact-r2-donor:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt == 1 && github.event.repository.private == false && github.event.head_commit.message == 'AUTODIDACT R2: one-shot real Qwen semantic donor qualification'
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt == 1 && github.event.repository.private == false && github.event.head_commit.message == 'AUTODIDACT R2: one-shot real Qwen semantic donor qualification'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
