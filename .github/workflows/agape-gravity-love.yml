@@ -5,7 +5,9 @@ on:
     branches: [main]
     paths:
       - 'agape/gravity_love_knowledge_gate.py'
+      - 'agape/gravity_love_r2_intake.py'
       - 'tests/test_gravity_love_knowledge_gate.py'
+      - 'tests/test_gravity_love_r2_intake.py'
       - '.github/workflows/agape-gravity-love.yml'
 permissions:
   contents: read
@@ -22,7 +24,7 @@ jobs:
           python3 - <<'PY'
           import base64,hashlib,json,os,subprocess
           from pathlib import Path
-          for path in ('agape/gravity_love_knowledge_gate.py','tests/test_gravity_love_knowledge_gate.py'):
+          for path in ('agape/gravity_love_knowledge_gate.py','tests/test_gravity_love_knowledge_gate.py','agape/gravity_love_r2_intake.py','tests/test_gravity_love_r2_intake.py'):
               item=json.loads(subprocess.check_output(['gh','api',f'repos/{os.environ["GITHUB_REPOSITORY"]}/contents/{path}?ref={os.environ["SOURCE_SHA"]}'],timeout=35))
               raw=base64.b64decode(''.join(item['content'].split()),validate=True)
               blob=b'blob '+str(len(raw)).encode()+bytes([0])+raw
@@ -30,7 +32,7 @@ jobs:
               p=Path(path);p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(raw)
           PY
       - name: Unit tests
-        run: python3 -m unittest discover -s tests -p 'test_gravity_love_knowledge_gate.py' -v
+        run: python3 -m unittest discover -s tests -p 'test_gravity_love*py' -v
       - name: Fetch pinned Meta Registry knowledge and verify Git blob
         env:
           GH_TOKEN: ${{ github.token }}
@@ -57,6 +59,31 @@ jobs:
           r=json.load(open('runtime/gravity_love/receipt.json'))
           assert r['status']=='KNOWLEDGE_CONTRACT_PASS__MODEL_UNTESTED'
           assert not r['understanding_proven'] and not r['weights_updated'] and not r['independent_maat']
+          PY
+      - name: Fetch pinned R2 research synthesis and verify blob
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import base64,hashlib,json,subprocess
+          from pathlib import Path
+          path='data/Гравитация любви R2.json'
+          ref='327936d8105e4a6013950782448317773b78f65d'
+          item=json.loads(subprocess.check_output(['gh','api',f'repos/Hawkar-usls/janus-meta-registry/contents/{path}?ref={ref}'],timeout=35))
+          raw=base64.b64decode(''.join(item['content'].split()),validate=True)
+          assert len(raw)==item['size'] and len(raw)<100000
+          blob=b'blob '+str(len(raw)).encode()+bytes([0])+raw
+          assert hashlib.sha1(blob).hexdigest()==item['sha']=='9b66e68c5c667168b3adbbe3b660a2676b2f25ae'
+          p=Path('runtime/gravity_love/r2_source.json');p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(raw)
+          PY
+      - name: Evaluate R2 knowledge intake, preserve exam HOLD
+        run: |
+          python3 agape/gravity_love_r2_intake.py --input runtime/gravity_love/r2_source.json --output runtime/gravity_love/r2_receipt.json
+          python3 - <<'PY'
+          import json
+          r=json.load(open('runtime/gravity_love/r2_receipt.json'))
+          assert r['status']=='KNOWLEDGE_CONTRACT_PASS__MODEL_UNTESTED'
+          assert r['exam_status']=='NOT_RUN' and not r['weights_updated']
           PY
       - uses: actions/upload-artifact@v4
         if: always()
