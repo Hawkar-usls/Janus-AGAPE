@@ -28,7 +28,7 @@ jobs:
               item=json.loads(subprocess.check_output(['gh','api',f'repos/{os.environ["GITHUB_REPOSITORY"]}/contents/{path}?ref={os.environ["SOURCE_SHA"]}'],timeout=35))
               raw=base64.b64decode(''.join(item['content'].split()),validate=True)
               blob=b'blob '+str(len(raw)).encode()+bytes([0])+raw
-              actual=hashlib.sha1(blob).hexdigest()
+              actual=(hashlib.sha256(blob).hexdigest() if len(item['sha'])==64 else hashlib.sha1(blob).hexdigest())
               if actual!=item['sha']:
                   raise RuntimeError(f'GIT_BLOB_MISMATCH path={path} expected={item["sha"]} actual={actual} bytes={len(raw)}')
               p=Path(path);p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(raw)
@@ -49,7 +49,7 @@ jobs:
           raw=base64.b64decode(''.join(item['content'].split()),validate=True)
           assert len(raw)==item['size'] and len(raw)<50000
           blob=b'blob '+str(len(raw)).encode()+bytes([0])+raw
-          assert hashlib.sha1(blob).hexdigest()==item['sha']=='04200a50e4ad1fcab5e9e520eff20f7b3b40e611'
+          assert (hashlib.sha256(blob).hexdigest() if len(item['sha'])==64 else hashlib.sha1(blob).hexdigest())==item['sha']=='04200a50e4ad1fcab5e9e520eff20f7b3b40e611'
           p=Path('runtime/gravity_love/source.json');p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(raw)
           print('PINNED_KNOWLEDGE_SOURCE_VERIFIED')
           PY
@@ -75,7 +75,7 @@ jobs:
           raw=base64.b64decode(''.join(item['content'].split()),validate=True)
           assert len(raw)==item['size'] and len(raw)<100000
           blob=b'blob '+str(len(raw)).encode()+bytes([0])+raw
-          assert hashlib.sha1(blob).hexdigest()==item['sha']=='9b66e68c5c667168b3adbbe3b660a2676b2f25ae'
+          assert (hashlib.sha256(blob).hexdigest() if len(item['sha'])==64 else hashlib.sha1(blob).hexdigest())==item['sha']=='9b66e68c5c667168b3adbbe3b660a2676b2f25ae'
           p=Path('runtime/gravity_love/r2_source.json');p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(raw)
           PY
       - name: Evaluate R2 knowledge intake, preserve exam HOLD
