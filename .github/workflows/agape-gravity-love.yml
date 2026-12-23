@@ -1,0 +1,54 @@
+name: AGAPE Gravity of Love knowledge intake
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'agape/gravity_love_knowledge_gate.py'
+      - 'tests/test_gravity_love_knowledge_gate.py'
+      - '.github/workflows/agape-gravity-love.yml'
+permissions:
+  contents: read
+jobs:
+  knowledge-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Unit tests
+        run: python3 -m unittest discover -s tests -p 'test_gravity_love_knowledge_gate.py' -v
+      - name: Fetch pinned Meta Registry knowledge and verify Git blob
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import base64, hashlib, json, subprocess
+          from pathlib import Path
+          path='data/Гравитация любви.json'
+          ref='78c431cf0471630c4a0a3625859139694fd36ebe'
+          item=json.loads(subprocess.check_output(['gh','api',f'repos/Hawkar-usls/janus-meta-registry/contents/{path}?ref={ref}'],timeout=35))
+          assert item['type']=='file' and item['encoding']=='base64'
+          raw=base64.b64decode(''.join(item['content'].split()),validate=True)
+          assert len(raw)==item['size'] and len(raw)<50000
+          blob=b'blob '+str(len(raw)).encode()+b'\\0'+raw
+          assert hashlib.sha1(blob).hexdigest()==item['sha']=='04200a50e4ad1fcab5e9e520eff20f7b3b40e611'
+          p=Path('runtime/gravity_love/source.json');p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(raw)
+          print('PINNED_KNOWLEDGE_SOURCE_VERIFIED')
+          PY
+      - name: Evaluate read-only knowledge contract
+        run: |
+          python3 agape/gravity_love_knowledge_gate.py --input runtime/gravity_love/source.json --output runtime/gravity_love/receipt.json
+          python3 - <<'PY'
+          import json
+          r=json.load(open('runtime/gravity_love/receipt.json'))
+          assert r['status']=='KNOWLEDGE_CONTRACT_PASS__MODEL_UNTESTED'
+          assert not r['understanding_proven'] and not r['weights_updated'] and not r['independent_maat']
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: agape-gravity-love-${{ github.run_id }}
+          path: runtime/gravity_love/
+          retention-days: 14
