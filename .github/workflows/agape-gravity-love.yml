@@ -28,7 +28,9 @@ jobs:
               item=json.loads(subprocess.check_output(['gh','api',f'repos/{os.environ["GITHUB_REPOSITORY"]}/contents/{path}?ref={os.environ["SOURCE_SHA"]}'],timeout=35))
               raw=base64.b64decode(''.join(item['content'].split()),validate=True)
               blob=b'blob '+str(len(raw)).encode()+bytes([0])+raw
-              assert hashlib.sha1(blob).hexdigest()==item['sha']
+              actual=hashlib.sha1(blob).hexdigest()
+              if actual!=item['sha']:
+                  raise RuntimeError(f'GIT_BLOB_MISMATCH path={path} expected={item["sha"]} actual={actual} bytes={len(raw)}')
               p=Path(path);p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(raw)
           PY
       - name: Unit tests
