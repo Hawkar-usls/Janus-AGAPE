@@ -14,9 +14,21 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-        with:
-          persist-credentials: false
+      - name: Fetch exact PR source files (no synthetic merge checkout)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          python3 - <<'PY'
+          import base64,hashlib,json,os,subprocess
+          from pathlib import Path
+          for path in ('agape/gravity_love_knowledge_gate.py','tests/test_gravity_love_knowledge_gate.py'):
+              item=json.loads(subprocess.check_output(['gh','api',f'repos/{os.environ["GITHUB_REPOSITORY"]}/contents/{path}?ref={os.environ["SOURCE_SHA"]}'],timeout=35))
+              raw=base64.b64decode(''.join(item['content'].split()),validate=True)
+              blob=b'blob '+str(len(raw)).encode()+bytes([0])+raw
+              assert hashlib.sha1(blob).hexdigest()==item['sha']
+              p=Path(path);p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(raw)
+          PY
       - name: Unit tests
         run: python3 -m unittest discover -s tests -p 'test_gravity_love_knowledge_gate.py' -v
       - name: Fetch pinned Meta Registry knowledge and verify Git blob
