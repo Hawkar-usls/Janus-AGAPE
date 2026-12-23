@@ -32,7 +32,7 @@ jobs:
           assert item['type']=='file' and item['encoding']=='base64'
           raw=base64.b64decode(''.join(item['content'].split()),validate=True)
           assert len(raw)==item['size'] and len(raw)<50000
-          blob=b'blob '+str(len(raw)).encode()+b'\\0'+raw
+          blob=b'blob '+str(len(raw)).encode()+bytes([0])+raw
           assert hashlib.sha1(blob).hexdigest()==item['sha']=='04200a50e4ad1fcab5e9e520eff20f7b3b40e611'
           p=Path('runtime/gravity_love/source.json');p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(raw)
           print('PINNED_KNOWLEDGE_SOURCE_VERIFIED')
